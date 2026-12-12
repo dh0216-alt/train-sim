@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>달려라 기관사</title>
+<meta name="claude:search" content="달려라 기관사는 직접 기차를 운전하는 3D 기차 시뮬레이션 게임이에요. 역전기와 주간제어기로 출발하고 제동으로 정지 위치에 맞춰 세운 뒤, 문을 열어 승객을 태우고 요금을 모아 기차 50종을 사요. 한국의 실제 역 이름 50곳을 달리고, 텔레포트와 역 상점이 있어요. Train driving simulator, railway game.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="달려라 기관사">
+<meta name="theme-color" content="#0d2a4a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--ink:#fff;--panel:rgba(10,20,34,.72);--line:rgba(255,255,255,.16);--acc:#ffcf33;--red:#e8412c;--blue:#2f8fe0;--green:#2fbf6a;
+--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#0d2a4a;color:var(--ink);font:15px/1.35 "Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none;overscroll-behavior:none}
+#c3d{position:fixed;inset:0;width:100%;height:100%;display:block}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#hud{position:fixed;inset:0;pointer-events:none}
+#hud>*{pointer-events:auto}
+#tl{position:absolute;left:calc(10px + var(--sl));top:calc(10px + var(--st));padding:8px 12px;max-width:44vw}
+#money{font-size:22px;font-weight:800;color:var(--acc);letter-spacing:.3px}
+#who{font-size:13px;opacity:.85}
+#trainName{font-size:13px;margin-top:2px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.gb{display:inline-block;padding:1px 7px;border-radius:9px;font-size:11px;font-weight:800;color:#fff}
+#tc{position:absolute;left:50%;transform:translateX(-50%);top:calc(10px + var(--st));padding:7px 14px;text-align:center;min-width:180px;max-width:40vw}
+#nextSt{font-size:15px;font-weight:700}
+#nextDist{font-size:13px;opacity:.9}
+#tr{position:absolute;right:calc(10px + var(--sr));top:calc(10px + var(--st));display:flex;gap:8px}
+.tbtn{background:var(--panel);border:1px solid var(--line);border-radius:12px;min-width:48px;height:44px;padding:0 12px;font-weight:700;font-size:14px}
+#btnTele{background:#5b3fd0;border-color:#8f78ff}
+#btnRide{position:absolute;left:calc(12px + var(--sl));bottom:calc(12px + var(--sb));width:96px;height:56px;border-radius:16px;font-weight:800;font-size:18px;background:#1f6fd0;border:2px solid #8cc0ff;box-shadow:0 4px 0 #0e3f80}
+#btnRide.off{background:#d05a1f;border-color:#ffb08c;box-shadow:0 4px 0 #803010}
+#btnRide:disabled{opacity:.45}
+#btnShop{position:absolute;left:calc(120px + var(--sl));bottom:calc(12px + var(--sb));height:56px;padding:0 18px;border-radius:16px;font-weight:800;font-size:17px;background:#e0a020;border:2px solid #ffe08a;box-shadow:0 4px 0 #8a5a10;color:#2a1a00;display:none}
+#joy{position:absolute;left:calc(26px + var(--sl));bottom:calc(84px + var(--sb));width:130px;height:130px;border-radius:50%;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.3);display:none;touch-action:none}
+#joyK{position:absolute;left:41px;top:41px;width:48px;height:48px;border-radius:50%;background:rgba(255,255,255,.75)}
+#btnRun{position:absolute;left:calc(170px + var(--sl));bottom:calc(84px + var(--sb));width:64px;height:64px;border-radius:50%;background:var(--panel);border:2px solid var(--line);font-weight:800;display:none}
+#btnRun.on{background:#2fbf6a}
+#console{position:absolute;right:calc(10px + var(--sr));bottom:calc(10px + var(--sb));padding:8px;display:grid;grid-template-columns:auto auto auto;gap:8px;align-items:stretch}
+#gaugeWrap{display:flex;flex-direction:column;align-items:center;gap:4px}
+#gauge{width:150px;height:150px}
+#pax{font-size:12px;opacity:.9;text-align:center}
+#lever{position:relative;width:74px;height:206px;border-radius:12px;background:#121a24;border:1px solid var(--line);touch-action:none;overflow:hidden}
+#lever .n{position:absolute;left:0;right:22px;height:14.7px;font-size:10.5px;font-weight:700;display:flex;align-items:center;justify-content:flex-end;padding-right:4px;opacity:.75}
+#lever .n.p{color:#7fe08a}#lever .n.b{color:#ffb070}#lever .n.e{color:#ff5a4a}#lever .n.z{color:#fff}
+#knob{position:absolute;right:4px;width:30px;height:16px;border-radius:5px;background:linear-gradient(#ddd,#888);box-shadow:0 2px 3px #000;transition:top .08s}
+#lvTrack{position:absolute;right:16px;top:6px;bottom:6px;width:3px;background:#3a4a5a}
+#ctrl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;width:176px;align-content:start}
+#ctrl button{height:40px;border-radius:10px;background:#24364a;border:1px solid var(--line);font-weight:700;font-size:13.5px}
+#ctrl button{word-break:keep-all;line-height:1.1;padding:0 4px}
+#ctrl button.on{background:var(--green);border-color:#9fffc0}
+#ctrl button.warn{background:var(--red)}
+#rev{grid-column:1/3;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:#121a24;border-radius:10px;padding:3px}
+#rev button{height:34px;background:transparent;border:0;font-size:13px}
+#rev button.on{background:var(--acc);color:#2a1a00}
+#revL{grid-column:1/3;font-size:11px;opacity:.7;margin-bottom:-4px}
+#lvBtns{display:flex;flex-direction:column;gap:6px}
+#lvBtns button{width:44px;flex:1;border-radius:10px;background:#24364a;border:1px solid var(--line);font-size:18px;font-weight:800}
+#lvCol{display:flex;gap:6px}
+#atsLamp{grid-column:1/3;display:flex;gap:6px;font-size:11px}
+#atsLamp span{flex:1;text-align:center;border-radius:6px;padding:3px 0;background:#1a2430;opacity:.6}
+#atsLamp span.lit{opacity:1;background:var(--red)}#atsLamp span.lit.g{background:#2f9f5a}
+#msg{position:absolute;left:50%;top:22%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
+.toast{background:rgba(0,0,0,.72);padding:8px 16px;border-radius:12px;font-weight:700;font-size:16px;text-align:center;animation:tin .25s ease-out;max-width:80vw}
+.toast.gold{color:var(--acc)}.toast.red{background:rgba(160,20,10,.85)}
+@keyframes tin{from{opacity:0;transform:translateY(-8px)}}
+.pop{position:fixed;font-weight:900;font-size:22px;color:var(--acc);text-shadow:0 2px 4px #000;pointer-events:none;animation:pop 1.4s ease-out forwards}
+@keyframes pop{to{transform:translateY(-60px);opacity:0}}
+#stopInfo{position:absolute;left:50%;bottom:calc(14px + var(--sb));transform:translateX(-50%);padding:6px 14px;font-weight:800;font-size:15px;display:none;text-align:center}
+.modal{position:fixed;inset:0;background:rgba(5,12,22,.7);display:none;align-items:center;justify-content:center;padding:calc(12px + var(--st)) calc(12px + var(--sr)) calc(12px + var(--sb)) calc(12px + var(--sl));z-index:10}
+.modal.show{display:flex}
+.box{background:#13243a;border:1px solid var(--line);border-radius:18px;width:min(860px,100%);max-height:100%;display:flex;flex-direction:column;overflow:hidden}
+.box h2{margin:0;font-size:20px}
+.bh{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.x{width:44px;height:44px;border-radius:12px;background:#24364a;font-size:20px}
+.bb{overflow:auto;padding:12px 16px;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+#stList{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px}
+.st{height:58px;border-radius:12px;background:#24466e;border:1px solid #4a7ab0;font-weight:800;font-size:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
+.st small{font-size:10.5px;font-weight:600;opacity:.75}
+.st.lock{background:#1d2633;border-color:#2c3a4a;color:#7d8a99}
+.st.here{background:#2f8f5a;border-color:#8fe0b0}
+#shop .box{width:min(980px,100%);height:100%}
+#shopBody{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)}
+#shopTop{overflow:auto;padding:12px 16px;border-right:1px solid var(--line);touch-action:pan-y}
+#selInfo{margin-top:8px}
+@media (orientation:portrait){#shopBody{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}#shopTop{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;border-right:0;border-bottom:1px solid var(--line)}#selInfo{margin-top:0}#selInfo h3{font-size:17px}.stats{font-size:12px}}
+@media (max-height:430px) and (orientation:landscape){#prev{max-height:38vh;width:auto;max-width:100%}}
+#prev{width:100%;aspect-ratio:16/9;border-radius:12px;background:linear-gradient(#8ec5f0,#dfeef8);display:block}
+#selInfo h3{margin:0 0 4px;font-size:20px}
+.stats{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:13.5px;margin:6px 0}
+.stats b{opacity:.7;font-weight:600}
+#buyBtn{width:100%;height:50px;border-radius:12px;font-weight:800;font-size:17px;background:var(--acc);color:#2a1a00;margin-top:6px}
+#buyBtn:disabled{background:#3a4a5a;color:#9aa}
+#trList{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.tr{border-radius:12px;background:#1d3048;border:2px solid transparent;padding:8px;text-align:left;display:flex;flex-direction:column;gap:2px}
+.tr.sel{border-color:var(--acc)}
+.tr .nm{font-weight:800;font-size:14px}
+.tr .pr{font-size:13px;color:var(--acc);font-weight:700}
+.tr .own{color:#8fe0b0}
+.tr.cant .pr{color:#c07060}
+#setup .box{width:min(560px,100%);background:rgba(19,36,58,.92)}
+.who2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.who2 button{height:64px;border-radius:14px;background:#24364a;border:2px solid var(--line);font-size:18px;font-weight:800}
+.who2 button.on{background:#1f6fd0;border-color:#8cc0ff}
+#nameIn{width:100%;height:50px;border-radius:12px;border:2px solid var(--line);background:#0c1828;color:#fff;font-size:18px;padding:0 14px;user-select:text;-webkit-user-select:text}
+.big{width:100%;height:56px;border-radius:14px;background:var(--acc);color:#2a1a00;font-weight:900;font-size:19px;margin-top:12px}
+#setup{background:transparent}
+#setup .box{margin-top:auto}
+@media (orientation:landscape){#setup{justify-content:flex-end}#setup .box{margin-top:0;width:min(400px,48vw);max-height:100%;overflow:auto}#setupTitle{font-size:26px}.who2 button{height:54px}}
+#setupTitle{font-size:30px;font-weight:900;letter-spacing:1px;margin:0}
+#tut{position:fixed;z-index:20;max-width:min(340px,86vw);background:#fffbe8;color:#2a2010;border-radius:16px;padding:12px 14px;box-shadow:0 8px 30px rgba(0,0,0,.5);display:none;font-size:15px}
+#tut b{color:#c0390a}
+#tut .tb{display:flex;gap:8px;margin-top:10px;justify-content:flex-end}
+#tut button{height:40px;padding:0 14px;border-radius:10px;font-weight:800;background:#e8e0c8;color:#2a2010}
+#tut button.go{background:#1f6fd0;color:#fff}
+.ring{position:fixed;z-index:19;border:4px solid var(--acc);border-radius:14px;pointer-events:none;box-shadow:0 0 0 4000px rgba(0,0,0,.25);display:none;animation:pulse 1s infinite alternate}
+@keyframes pulse{to{border-color:#fff}}
+.mrow{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.mrow button{height:48px;padding:0 16px;border-radius:12px;background:#24364a;border:1px solid var(--line);font-weight:700}
+.mrow button.on{background:#2f8f5a}
+#help{font-size:14px;opacity:.9}
+#help li{margin:3px 0}
+#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .35s;z-index:15}
+#loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;background:#0d2a4a;z-index:30;font-weight:800;font-size:22px}
+#loading small{font-size:14px;opacity:.7;font-weight:600}
+@media (orientation:portrait){
+ #console{left:calc(8px + var(--sl));right:calc(8px + var(--sr));grid-template-columns:auto auto minmax(0,1fr);justify-content:end}
+ #gauge{width:118px;height:118px}
+ #lever{height:176px}#lever .n{height:12.5px;font-size:9.5px}
+ #ctrl{width:auto}
+ #ctrl button{font-size:12.5px}
+ #btnRide{bottom:calc(250px + var(--sb))}
+ #btnShop{bottom:calc(250px + var(--sb))}
+ #tc{top:calc(84px + var(--st));max-width:70vw}
+ #tl{max-width:54vw}
+ #msg{top:30%}
+}
+@media (max-height:430px) and (orientation:landscape){
+ #gauge{width:118px;height:118px}#lever{height:170px}#lever .n{height:12px;font-size:9px}
+ #ctrl button{height:34px;font-size:12.5px}#rev button{height:30px}
+ #ctrl{width:160px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="loading">달려라 기관사<small id="loadTxt">불러오는 중…</small></div>
+<canvas id="c3d"></canvas>
+<div id="hud" style="display:none">
+  <div id="tl" class="panel"><div id="money">₩0</div><div id="who"></div><div id="trainName"></div></div>
+  <div id="tc" class="panel"><div id="nextSt">-</div><div id="nextDist"></div></div>
+  <div id="tr"><button class="tbtn" id="btnTele">텔레포트</button><button class="tbtn" id="btnCam">시점</button><button class="tbtn" id="btnMenu">메뉴</button></div>
+  <div id="msg"></div>
+  <div id="stopInfo" class="panel"></div>
+  <div id="joy"><div id="joyK"></div></div>
+  <button id="btnRun">달리기</button>
+  <button id="btnRide">내리기</button>
+  <button id="btnShop">기차 상점</button>
+  <div id="console" class="panel">
+    <div id="gaugeWrap"><canvas id="gauge" width="300" height="300"></canvas><div id="pax">승객 0/0</div></div>
+    <div id="lvCol"><div id="lever"><div id="lvTrack"></div><div id="knob"></div></div>
+      <div id="lvBtns"><button id="lvUp" aria-label="손잡이 올리기">▲</button><button id="lvDn" aria-label="손잡이 내리기">▼</button></div></div>
+    <div id="ctrl">
+      <button id="bPower">기동</button><button id="bHorn">기적</button>
+      <div id="revL">역전기</div>
+      <div id="rev"><button data-r="-1">후진</button><button data-r="0" class="on">중립</button><button data-r="1">전진</button></div>
+      <button id="bOpen">문 열기</button><button id="bClose">문 닫기</button>
+      <button id="bFlip" style="grid-column:1/3">운전실 바꾸기</button>
+      <div id="atsLamp"><span id="lDoor">문 닫힘</span><span id="lAts">ATS</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="setup"><div class="box"><div class="bb">
+  <p id="setupTitle">달려라 기관사</p>
+  <div>기관사를 골라 주세요.</div>
+  <div class="who2"><button id="pickM" class="on">남자 기관사</button><button id="pickF">여자 기관사</button></div>
+  <label for="nameIn">기관사 이름</label>
+  <input id="nameIn" maxlength="10" placeholder="이름을 적어 주세요" autocomplete="off">
+  <button class="big" id="startBtn">운전 시작!</button>
+</div></div></div>
+
+<div class="modal" id="tele"><div class="box"><div class="bh"><h2>텔레포트</h2><button class="x" data-close>✕</button></div>
+  <div class="bb"><div style="font-size:13px;opacity:.8;margin-bottom:8px">열린 역을 누르면 그 역 승강장으로 바로 가요. 잠긴 역은 기차를 사면 열려요.</div><div id="stList"></div></div></div></div>
+
+<div class="modal" id="shop"><div class="box"><div class="bh"><h2 id="shopTitle">기차 상점</h2><span id="shopMoney" style="font-weight:800;color:var(--acc);margin-left:auto"></span><button class="x" data-close>✕</button></div>
+  <div id="shopBody"><div id="shopTop"><canvas id="prev" width="640" height="360"></canvas>
+    <div id="selInfo"></div></div>
+  <div class="bb" id="shopList"><div id="trList"></div></div></div></div></div>
+
+<div class="modal" id="menu"><div class="box" style="width:min(560px,100%)"><div class="bh"><h2>메뉴</h2><button class="x" data-close>✕</button></div>
+  <div class="bb">
+    <div class="mrow"><button id="mTut">운전 방법 다시 배우기</button></div>
+    <div class="mrow"><button id="mSnd">소리 켜짐</button><button id="mAnn">안내 방송 켜짐</button><button id="mGfx">그래픽: 보통</button></div>
+    <ul id="help">
+      <li><b>출발:</b> 기동 → 역전기 전진 → 손잡이를 N 위 P로 올려요. 문이 닫혀 있어야 출발해요.</li>
+      <li><b>정차:</b> 손잡이를 B로 내려 속도를 줄이고, 아래 정지 거리를 0m에 맞춰요.</li>
+      <li><b>승객:</b> 정차 후 B를 건 채로 문 열기. 승객이 내리면 요금이 자동으로 들어와요.</li>
+      <li><b>ATS:</b> 제한속도를 넘으면 자동으로 제동이 걸려요.</li>
+      <li><b>반대 방향:</b> 역에 서서 운전실 바꾸기를 눌러요.</li>
+      <li><b>키보드:</b> W/S 손잡이, R 역전기, O/C 문, H 기적, P 기동, V 시점</li>
+    </ul>
+    <div class="mrow"><button id="mReset" style="background:#5a1f1a">처음부터 다시 하기</button></div>
+  </div></div></div>
+
+<div class="modal" id="confirm"><div class="box" style="width:min(420px,100%)"><div class="bb">
+  <div id="cfTxt" style="font-size:17px;font-weight:700;margin:6px 0 12px"></div>
+  <div class="mrow"><button id="cfNo">아니요</button><button id="cfYes" style="background:#a0281a">네</button></div></div></div></div>
+
+<div id="tut"><div id="tutTxt"></div><div class="tb"><button id="tutSkip">건너뛰기</button><button id="tutNext" class="go">다음</button></div></div>
+<div class="ring" id="ring"></div>
+<div id="fade"></div>
+<script type="module" src="game.js"></script>
+<script>
+if('serviceWorker' in navigator && location.protocol==='https:' && !/claude|claudeusercontent/.test(location.hostname)){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+</script>
+</body>
+</html>
