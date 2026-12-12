@@ -1,7 +1,7 @@
 // 달려라 기관사 — game engine
 import * as THREE from './three.module.min.js';
 import { buildTrain, buildCharacter, buildPassenger, buildStation, makeTreeAssets } from './models.js';
-import { GRADES, STATIONS, TRAINS, TYPE_INFO, FARE_BASE, FARE_PER_KM, STATION_WAIT, fareMultOf } from './data.js';
+import { GRADES, STATIONS, TRAINS, TYPE_INFO, FARE_BASE, FARE_PER_KM, STATION_WAIT, fareMultOf, GEO, LAND } from './data.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -477,6 +477,7 @@ function say(text) {
 }
 
 // ---------------------------------------------------------------- UI helpers
+function eul(w) { const c = w.charCodeAt(w.length - 1); return w + (c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? '을' : '를'); }
 function toast(t, cls = '') { const d = document.createElement('div'); d.className = 'toast ' + cls; d.textContent = t; $('msg').appendChild(d); setTimeout(() => d.remove(), 2600); while ($('msg').children.length > 3) $('msg').firstChild.remove(); }
 function popMoney(n) { const d = document.createElement('div'); d.className = 'pop'; d.textContent = '+' + won(n); const r = $('money').getBoundingClientRect(); d.style.left = (r.left + 10) + 'px'; d.style.top = (r.bottom + 4) + 'px'; document.body.appendChild(d); setTimeout(() => d.remove(), 1500); }
 function addMoney(n) { save.money += n; popMoney(n); coin(); ui.money(); }
@@ -718,6 +719,7 @@ addEventListener('keydown', e => {
     if (e.code === 'KeyR') setRev(tr.rev === 1 ? 0 : tr.rev === 0 ? -1 : 1);
     if (e.code === 'KeyO') openDoors(); if (e.code === 'KeyC') closeDoors();
     if (e.code === 'KeyP') setPower(!tr.powered); if (e.code === 'KeyV') $('btnCam').onclick();
+    if (e.code === 'KeyM') openMap();
     if (e.code === 'KeyH') hornOn = true;
   }
 });
@@ -789,7 +791,7 @@ function buy(id) {
   const t = TRAINS[id]; if (save.money < t.price || save.owned.includes(id)) return;
   const before = U; save.money -= t.price; save.owned.push(id); recomputeU(); ui.money();
   beep(988, .15, 'square', .08); beep(1318, .3, 'square', .08, .12);
-  toast(`${t.name}을(를) 샀어요!`, 'gold');
+  toast(`${eul(t.name)} 샀어요!`, 'gold');
   if (U > before) toast(`새 역이 열렸어요: ${st.slice(before, U).map(x => x.name).join(', ')}`, 'gold');
   $('shopMoney').textContent = won(save.money); writeSave(); renderShop();
 }
@@ -832,7 +834,7 @@ function openTele() {
   }).join('');
   [...$('stList').children].forEach((b, k) => {
     b.firstChild.textContent = st[k].name;
-    b.onclick = () => { if (k >= U) { toast(`${TRAINS[k - 1].name}을(를) 사면 ${st[k].name}역이 열려요`); return; } teleport(k); };
+    b.onclick = () => { if (k >= U) { toast(`${eul(TRAINS[k - 1].name)} 사면 ${st[k].name}역이 열려요`); return; } teleport(k); };
   });
   $('tele').classList.add('show');
 }
@@ -847,6 +849,132 @@ function teleport(i) {
     save.station = i; save.orient = tr.orient; writeSave();
     toast(`${st[i].name}역에 도착!`, 'gold'); tutEvent('tele');
   });
+}
+
+
+// ---------------------------------------------------------------- route map
+const MAPV = { scale: 1, ox: 0, oy: 0, sel: -1, fit: true, ptrs: new Map(), moved: 0, pinch0: 0, scale0: 1 };
+const LON_K = Math.cos(36.5 * Math.PI / 180);
+const geoXY = (lat, lon) => [(lon - 126.6) * LON_K, -(lat - 38.7)];
+const MAP_PTS = GEO.map(g => geoXY(g[0], g[1])), LAND_PTS = LAND.map(g => geoXY(g[0], g[1]));
+function mapWhere() { // {here:i or -1, between:[a,b,t] or null}
+  if (player.mode === 'foot') return { here: player.st, between: null };
+  const i = stationAtTrain(); if (i >= 0) return { here: i, between: null };
+  let a = 0; while (a < st.length - 2 && st[a + 1].s < tr.s) a++;
+  const t = clamp((tr.s - st[a].s) / (st[a + 1].s - st[a].s), 0, 1);
+  if (t < 0.03) return { here: a, between: null }; if (t > 0.97) return { here: a + 1, between: null };
+  return { here: -1, between: [a, a + 1, t] };
+}
+function mapCanvas() { return $('mapCv'); }
+function mapFit() {
+  const cv = mapCanvas(), w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return;
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const [x, y] of MAP_PTS) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const pad = 46; MAPV.scale = Math.min((w - pad * 2) / (x1 - x0), (h - pad * 2) / (y1 - y0));
+  MAPV.ox = w / 2 - (x0 + x1) / 2 * MAPV.scale; MAPV.oy = h / 2 - (y0 + y1) / 2 * MAPV.scale;
+}
+const mp = (x, y) => [x * MAPV.scale + MAPV.ox, y * MAPV.scale + MAPV.oy];
+function mapZoom(f, cx, cy) {
+  const cv = mapCanvas(); cx ??= cv.clientWidth / 2; cy ??= cv.clientHeight / 2;
+  const ns = clamp(MAPV.scale * f, 60, 4000); f = ns / MAPV.scale;
+  MAPV.ox = cx - (cx - MAPV.ox) * f; MAPV.oy = cy - (cy - MAPV.oy) * f; MAPV.scale = ns; drawMap();
+}
+function drawMap() {
+  const cv = mapCanvas(); if (!$('mapM').classList.contains('show')) return;
+  const dpr = Math.min(devicePixelRatio || 1, 2), w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  if (MAPV.fit) { mapFit(); MAPV.fit = false; }
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.fillStyle = '#1b4f7a'; g.fillRect(0, 0, w, h);
+  // land
+  g.beginPath(); LAND_PTS.forEach(([x, y], k) => { const [px, py] = mp(x, y); k ? g.lineTo(px, py) : g.moveTo(px, py); }); g.closePath();
+  g.fillStyle = '#5f8f52'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#8fbf7a'; g.stroke();
+  g.font = `800 ${Math.round(clamp(MAPV.scale * 0.09, 12, 30))}px system-ui,sans-serif`; g.fillStyle = 'rgba(255,255,255,.18)'; g.textAlign = 'center';
+  { const [px, py] = mp(...geoXY(36.2, 129.95)); g.fillText('동해', px, py); } { const [px, py] = mp(...geoXY(36.3, 126.0)); g.fillText('서해', px, py); } { const [px, py] = mp(...geoXY(34.5, 128.4)); g.fillText('남해', px, py); }
+  // route
+  const lw = clamp(MAPV.scale * 0.022, 4, 10);
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  g.beginPath(); MAP_PTS.forEach(([x, y], k) => { const [px, py] = mp(x, y); k ? g.lineTo(px, py) : g.moveTo(px, py); });
+  g.strokeStyle = '#3a4656'; g.lineWidth = lw; g.setLineDash([lw * 1.6, lw * 1.2]); g.stroke(); g.setLineDash([]);
+  if (U > 1) { g.beginPath(); for (let k = 0; k < U; k++) { const [px, py] = mp(...MAP_PTS[k]); k ? g.lineTo(px, py) : g.moveTo(px, py); } g.strokeStyle = '#1a1a1a'; g.lineWidth = lw + 4; g.stroke(); g.strokeStyle = '#ffd23f'; g.lineWidth = lw; g.stroke(); }
+  // stations
+  const wh = mapWhere(), r = clamp(MAPV.scale * 0.018, 5, 11);
+  const dots = MAP_PTS.map(([x, y]) => mp(x, y));
+  dots.forEach(([px, py], k) => {
+    const lock = k >= U;
+    g.beginPath(); g.arc(px, py, lock ? r * 0.8 : r, 0, Math.PI * 2);
+    g.fillStyle = lock ? '#59626e' : '#ffffff'; g.fill(); g.lineWidth = 2.5; g.strokeStyle = lock ? '#2a313a' : k === MAPV.sel ? '#ff6a3d' : '#1a1a1a'; g.stroke();
+    if (lock) { const s2 = r * 0.55; g.fillStyle = '#20262d'; g.fillRect(px - s2, py - s2 * 0.2, s2 * 2, s2 * 1.4); g.beginPath(); g.arc(px, py - s2 * 0.2, s2 * 0.6, Math.PI, 0); g.lineWidth = 1.6; g.strokeStyle = '#20262d'; g.stroke(); }
+  });
+  // current position marker
+  let cx, cy, pulse = 0.5 + 0.5 * Math.sin(performance.now() / 260);
+  if (wh.here >= 0) [cx, cy] = dots[wh.here];
+  else { const [a, b, t] = wh.between; cx = lerp(dots[a][0], dots[b][0], t); cy = lerp(dots[a][1], dots[b][1], t); }
+  g.beginPath(); g.arc(cx, cy, r * (1.9 + pulse * 0.6), 0, Math.PI * 2); g.fillStyle = `rgba(46,204,113,${0.25 + 0.2 * pulse})`; g.fill();
+  g.beginPath(); g.arc(cx, cy, r * 1.15, 0, Math.PI * 2); g.fillStyle = '#2ecc71'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#fff'; g.stroke();
+  // labels with simple collision avoidance
+  const fs = Math.round(clamp(MAPV.scale * 0.04, 11, 17));
+  g.font = `800 ${fs}px system-ui,sans-serif`; g.textBaseline = 'middle';
+  const order = st.map(x => x.i).sort((a, b) => {
+    const pr = i => (i === wh.here ? 0 : i === MAPV.sel ? 1 : i < U ? 2 : i === U ? 3 : 4 + (3 - st[i].size));
+    return pr(a) - pr(b) || a - b;
+  });
+  const placed = []; const hit = (x0, y0, x1, y1) => placed.some(q => x0 < q[2] && x1 > q[0] && y0 < q[3] && y1 > q[1]) || x0 < 2 || y0 < 2 || x1 > w - 2 || y1 > h - 2;
+  for (const i of order) {
+    const [px, py] = dots[i], lock = i >= U, here = i === wh.here;
+    const text = here ? `${st[i].name} · 지금 여기` : st[i].name, tw = g.measureText(text).width + 12, th = fs + 8;
+    const east = GEO[i][1] > 128.95;
+    const cands = east ? [[-tw - r - 4, -th / 2], [r + 4, -th / 2], [-tw / 2, -th - r - 3], [-tw / 2, r + 3]] : [[r + 4, -th / 2], [-tw - r - 4, -th / 2], [-tw / 2, -th - r - 3], [-tw / 2, r + 3]];
+    for (const [dx, dy] of cands) {
+      const x0 = px + dx, y0 = py + dy; if (hit(x0, y0, x0 + tw, y0 + th)) continue;
+      placed.push([x0, y0, x0 + tw, y0 + th]);
+      g.fillStyle = here ? '#2ecc71' : lock ? 'rgba(30,36,44,.82)' : 'rgba(10,20,34,.88)';
+      g.beginPath(); g.roundRect ? g.roundRect(x0, y0, tw, th, 7) : g.rect(x0, y0, tw, th); g.fill();
+      g.fillStyle = here ? '#05210f' : lock ? '#9aa4b0' : '#ffffff'; g.textAlign = 'left'; g.fillText(text, x0 + 6, y0 + th / 2 + 1);
+      break;
+    }
+  }
+  if (wh.between) { const [a, b] = wh.between; $('mapNow').textContent = `지금 ${st[a].name}역과 ${st[b].name}역 사이를 달리는 중`; }
+  else $('mapNow').textContent = `지금 ${st[wh.here].name}역에 있어요`;
+}
+function mapInfo(i) {
+  MAPV.sel = i; const el = $('mapInfo');
+  if (i < 0) { el.style.display = 'none'; drawMap(); return; }
+  el.style.display = 'flex'; const lock = i >= U, wh = mapWhere();
+  $('mapInfoName').textContent = `${st[i].name}역`;
+  $('mapInfoSub').textContent = lock ? `잠김 · ${eul(TRAINS[i - 1].name)} 사면 열려요` : i === wh.here ? '지금 여기 있어요' : `풀린 역 · ${i + 1}번째 역`;
+  const b = $('mapGo'); b.style.display = lock || i === wh.here ? 'none' : ''; b.onclick = () => { $('mapM').classList.remove('show'); mapInfo(-1); teleport(i); };
+  drawMap();
+}
+function openMap() {
+  $('mapM').classList.add('show'); $('mapCount').textContent = `풀린 역 ${U} / ${st.length}`;
+  MAPV.fit = true; mapInfo(-1);
+  requestAnimationFrame(() => { drawMap(); });
+  const loop = () => { if (!$('mapM').classList.contains('show')) return; drawMap(); setTimeout(() => requestAnimationFrame(loop), 120); }; loop();
+}
+{
+  const cv = $('mapCv');
+  cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); MAPV.ptrs.set(e.pointerId, [e.offsetX, e.offsetY]); MAPV.moved = 0; if (MAPV.ptrs.size === 2) { const [a, b] = [...MAPV.ptrs.values()]; MAPV.pinch0 = Math.hypot(a[0] - b[0], a[1] - b[1]); MAPV.scale0 = MAPV.scale; } });
+  cv.addEventListener('pointermove', e => {
+    const p = MAPV.ptrs.get(e.pointerId); if (!p) return;
+    if (MAPV.ptrs.size === 1) { MAPV.ox += e.offsetX - p[0]; MAPV.oy += e.offsetY - p[1]; MAPV.moved += Math.abs(e.offsetX - p[0]) + Math.abs(e.offsetY - p[1]); }
+    MAPV.ptrs.set(e.pointerId, [e.offsetX, e.offsetY]);
+    if (MAPV.ptrs.size === 2) { const [a, b] = [...MAPV.ptrs.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); MAPV.moved = 99; if (MAPV.pinch0 > 0) mapZoom(MAPV.scale0 * d / MAPV.pinch0 / MAPV.scale, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); }
+    drawMap();
+  });
+  const up = e => {
+    if (MAPV.ptrs.size === 1 && MAPV.moved < 8) {
+      let best = -1, bd = 26; MAP_PTS.forEach((q, k) => { const [px, py] = mp(...q); const d = Math.hypot(px - e.offsetX, py - e.offsetY); if (d < bd) { bd = d; best = k; } });
+      mapInfo(best);
+    }
+    MAPV.ptrs.delete(e.pointerId);
+  };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', e => MAPV.ptrs.delete(e.pointerId));
+  cv.addEventListener('wheel', e => { e.preventDefault(); mapZoom(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.offsetX, e.offsetY); }, { passive: false });
+  $('mapIn').onclick = () => mapZoom(1.4); $('mapOut').onclick = () => mapZoom(1 / 1.4);
+  $('mapAll').onclick = () => { MAPV.fit = true; drawMap(); };
+  $('mapMe').onclick = () => { const wh = mapWhere(); const q = wh.here >= 0 ? MAP_PTS[wh.here] : MAP_PTS[wh.between[0]]; const cvw = cv.clientWidth, cvh = cv.clientHeight; MAPV.scale = Math.max(MAPV.scale, 700); MAPV.ox = cvw / 2 - q[0] * MAPV.scale; MAPV.oy = cvh / 2 - q[1] * MAPV.scale; drawMap(); };
+  $('btnMap').onclick = () => openMap();
+  addEventListener('resize', () => { if ($('mapM').classList.contains('show')) { MAPV.fit = true; drawMap(); } });
 }
 
 // ---------------------------------------------------------------- menu & modals
@@ -987,5 +1115,5 @@ function boot() {
   if (!save.name) showSetup(); else beginPlay(false);
   requestAnimationFrame(t => { last = t; frame(t); });
 }
-window.__game = { step(sec) { for (let t = 0; t < sec; t += 0.05) { physics(0.05); if (tutStep >= 0) tutEvent('x'); } }, tr, save: () => save, st, player, setNotch, setRev, setPower, openDoors, closeDoors, teleport, openShop, buy, nextStop, stationAtTrain, get U() { return U; } };
+window.__game = { mapPt: i => mp(...MAP_PTS[i]), step(sec) { for (let t = 0; t < sec; t += 0.05) { physics(0.05); if (tutStep >= 0) tutEvent('x'); } }, tr, save: () => save, st, player, setNotch, setRev, setPower, openDoors, closeDoors, teleport, openShop, buy, nextStop, stationAtTrain, get U() { return U; } };
 try { boot(); } catch (e) { $('loadTxt').textContent = '오류: ' + e.message; console.error(e); }

@@ -34,6 +34,21 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
 #tr{position:absolute;right:calc(10px + var(--sr));top:calc(10px + var(--st));display:flex;gap:8px}
 .tbtn{background:var(--panel);border:1px solid var(--line);border-radius:12px;min-width:48px;height:44px;padding:0 12px;font-weight:700;font-size:14px}
 #btnTele{background:#5b3fd0;border-color:#8f78ff}
+#btnMap{background:#1f7a4f;border-color:#6fdca5}
+#mapM .box{width:min(900px,100%);height:100%}
+#mapWrap{position:relative;flex:1;min-height:0}
+#mapCv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#mapTools{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:8px}
+#mapTools button{width:46px;height:46px;border-radius:12px;background:rgba(13,30,50,.9);border:1px solid var(--line);font-size:20px;font-weight:800}
+#mapTools button.t{font-size:12px;word-break:keep-all;line-height:1.1}
+#mapLegend{position:absolute;left:10px;top:10px;background:rgba(10,20,34,.85);border-radius:12px;padding:7px 10px;font-size:12.5px;font-weight:700;line-height:1.7}
+#mapLegend i{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-right:5px;border:2px solid #1a1a1a}
+#mapInfo{position:absolute;left:10px;right:10px;bottom:10px;background:rgba(10,20,34,.94);border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:none;align-items:center;gap:10px}
+#mapInfo div{flex:1;min-width:0}
+#mapInfoName{font-size:18px;font-weight:800}
+#mapInfoSub{font-size:13px;opacity:.85}
+#mapGo{height:44px;padding:0 14px;border-radius:12px;background:#5b3fd0;border:1px solid #8f78ff;font-weight:800}
+#mapNow{font-size:13px;opacity:.85;font-weight:700}
 #btnRide{position:absolute;left:calc(12px + var(--sl));bottom:calc(12px + var(--sb));width:96px;height:56px;border-radius:16px;font-weight:800;font-size:18px;background:#1f6fd0;border:2px solid #8cc0ff;box-shadow:0 4px 0 #0e3f80}
 #btnRide.off{background:#d05a1f;border-color:#ffb08c;box-shadow:0 4px 0 #803010}
 #btnRide:disabled{opacity:.45}
@@ -140,6 +155,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
  #tc{top:calc(84px + var(--st));max-width:70vw}
  #tl{max-width:54vw}
  #msg{top:30%}
+ #tr{gap:6px}.tbtn{padding:0 9px;font-size:13px;min-width:44px}
 }
 @media (max-height:430px) and (orientation:landscape){
  #gauge{width:118px;height:118px}#lever{height:170px}#lever .n{height:12px;font-size:9px}
@@ -155,7 +171,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
 <div id="hud" style="display:none">
   <div id="tl" class="panel"><div id="money">₩0</div><div id="who"></div><div id="trainName"></div></div>
   <div id="tc" class="panel"><div id="nextSt">-</div><div id="nextDist"></div></div>
-  <div id="tr"><button class="tbtn" id="btnTele">텔레포트</button><button class="tbtn" id="btnCam">시점</button><button class="tbtn" id="btnMenu">메뉴</button></div>
+  <div id="tr"><button class="tbtn" id="btnTele">텔레포트</button><button class="tbtn" id="btnMap">지도</button><button class="tbtn" id="btnCam">시점</button><button class="tbtn" id="btnMenu">메뉴</button></div>
   <div id="msg"></div>
   <div id="stopInfo" class="panel"></div>
   <div id="joy"><div id="joyK"></div></div>
@@ -194,6 +210,13 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
     <div id="selInfo"></div></div>
   <div class="bb" id="shopList"><div id="trList"></div></div></div></div></div>
 
+<div class="modal" id="mapM"><div class="box"><div class="bh"><div><h2>노선 지도</h2><div id="mapNow"></div></div><div style="display:flex;align-items:center;gap:10px"><span id="mapCount" style="font-weight:800;color:#ffd23f;font-size:14px;white-space:nowrap"></span><button class="x" data-close>✕</button></div></div>
+  <div id="mapWrap"><canvas id="mapCv"></canvas>
+    <div id="mapLegend"><div><i style="background:#2ecc71;border-color:#fff"></i>지금 위치</div><div><i style="background:#fff"></i>풀린 역</div><div><i style="background:#59626e;border-color:#2a313a"></i>잠긴 역</div></div>
+    <div id="mapTools"><button id="mapIn" aria-label="크게">＋</button><button id="mapOut" aria-label="작게">－</button><button id="mapMe" class="t">내 위치</button><button id="mapAll" class="t">전체</button></div>
+    <div id="mapInfo"><div><div id="mapInfoName"></div><div id="mapInfoSub"></div></div><button id="mapGo">여기로 텔레포트</button></div>
+  </div></div></div>
+
 <div class="modal" id="menu"><div class="box" style="width:min(560px,100%)"><div class="bh"><h2>메뉴</h2><button class="x" data-close>✕</button></div>
   <div class="bb">
     <div class="mrow"><button id="mTut">운전 방법 다시 배우기</button></div>
@@ -202,9 +225,10 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
       <li><b>출발:</b> 기동 → 역전기 전진 → 손잡이를 N 위 P로 올려요. 문이 닫혀 있어야 출발해요.</li>
       <li><b>정차:</b> 손잡이를 B로 내려 속도를 줄이고, 아래 정지 거리를 0m에 맞춰요.</li>
       <li><b>승객:</b> 정차 후 B를 건 채로 문 열기. 승객이 내리면 요금이 자동으로 들어와요.</li>
+      <li><b>지도:</b> 오른쪽 위 지도 버튼을 누르면 지금 있는 역과 풀린 역, 잠긴 역이 보여요. 풀린 역을 누르면 텔레포트할 수 있어요.</li>
       <li><b>ATS:</b> 제한속도를 넘으면 자동으로 제동이 걸려요.</li>
       <li><b>반대 방향:</b> 역에 서서 운전실 바꾸기를 눌러요.</li>
-      <li><b>키보드:</b> W/S 손잡이, R 역전기, O/C 문, H 기적, P 기동, V 시점</li>
+      <li><b>키보드:</b> W/S 손잡이, R 역전기, O/C 문, H 기적, P 기동, V 시점, M 지도</li>
     </ul>
     <div class="mrow"><button id="mReset" style="background:#5a1f1a">처음부터 다시 하기</button></div>
   </div></div></div>
