@@ -1,7 +1,7 @@
 // 달려라 기관사 — game engine
 import * as THREE from './three.module.min.js';
 import { buildTrain, buildCharacter, buildPassenger, buildStation, makeTreeAssets } from './models.js';
-import { GRADES, STATIONS, TRAINS, TYPE_INFO, FARE_BASE, FARE_PER_KM, STATION_WAIT, fareMultOf, GEO, LAND } from './data.js';
+import { GRADES, STATIONS, TRAINS, TYPE_INFO, FARE_BASE, FARE_PER_KM, STATION_WAIT, fareMultOf, GEO, LAND, TRAINS_V1 } from './data.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -21,9 +21,18 @@ const fbm = (x, z) => vnoise(x, z) * 0.55 + vnoise(x * 2.1 + 7, z * 2.1 - 3) * 0
 // ---------------------------------------------------------------- save
 const SAVE_KEY = 'dalryeora.v1';
 let save = null;
-function loadSave() { try { const j = JSON.parse(localStorage.getItem(SAVE_KEY)); if (j && j.v === 1) return j; } catch (e) { } return null; }
+function loadSave() {
+  try {
+    const j = JSON.parse(localStorage.getItem(SAVE_KEY));
+    if (j && j.v === 1) { // move old train numbers to the new 60-train list
+      const map = k => Math.max(0, TRAINS.findIndex(t => t.name === TRAINS_V1[k]));
+      j.owned = [...new Set(j.owned.map(map))]; j.cur = map(j.cur); j.v = 2;
+    }
+    if (j && j.v === 2) return j;
+  } catch (e) { } return null;
+}
 function writeSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { } }
-function newSave() { return { v: 1, gender: 'm', name: '', money: 0, owned: [0], cur: 0, station: 0, orient: 1, tut: false, snd: true, ann: true, gfx: IS_TOUCH ? 0 : 1, stats: { stops: 0, perfect: 0, km: 0 } }; }
+function newSave() { return { v: 2, gender: 'm', name: '', money: 0, owned: [0], cur: 0, station: 0, orient: 1, tut: false, snd: true, ann: true, gfx: IS_TOUCH ? 0 : 1, stats: { stops: 0, perfect: 0, km: 0 } }; }
 
 // ---------------------------------------------------------------- track
 const PLAT = 250, STEP = 2, S0 = -1500;
@@ -776,9 +785,10 @@ function openShop() {
   $('shop').classList.add('show'); $('shopMoney').textContent = won(save.money); $('shopTitle').textContent = player.mode === 'foot' ? `${st[player.st].name}역 기차 상점` : '기차 상점';
   shopSel = save.cur; renderShop(); tutEvent('shop');
 }
+function canBuy(id, own = ownedSet()) { return id === 0 || own.has(id - 1); } // the train before must be owned first
 function renderShop() {
   const own = ownedSet();
-  $('trList').innerHTML = TRAINS.map(t => `<button class="tr ${t.id === shopSel ? 'sel' : ''} ${!own.has(t.id) && t.price > save.money ? 'cant' : ''}" data-id="${t.id}"><span>${gradeBadge(t.grade)}</span><span class="nm"></span><span style="font-size:12px;opacity:.8">${TYPE_INFO[t.type].label} · ${t.cars}량 · ${t.vmax}km/h</span>${own.has(t.id) ? `<span class="pr own">${t.id === save.cur ? '운전 중' : '보유 중'}</span>` : `<span class="pr">${won(t.price)}</span>`}</button>`).join('');
+  $('trList').innerHTML = TRAINS.map(t => `<button class="tr ${t.id === shopSel ? 'sel' : ''} ${!own.has(t.id) && (t.price > save.money || !canBuy(t.id, own)) ? 'cant' : ''}" data-id="${t.id}"><span>${gradeBadge(t.grade)}</span><span class="nm"></span><span style="font-size:12px;opacity:.8">${TYPE_INFO[t.type].label} · ${t.cars}량 · ${t.vmax}km/h</span>${own.has(t.id) ? `<span class="pr own">${t.id === save.cur ? '운전 중' : '보유 중'}</span>` : canBuy(t.id, own) ? `<span class="pr">${won(t.price)}</span>` : `<span class="pr lockd">🔒 앞 기차 먼저</span>`}</button>`).join('');
   [...$('trList').children].forEach((b, k) => { b.querySelector('.nm').textContent = TRAINS[k].name; b.onclick = () => { shopSel = k; renderShop(); }; });
   const t = TRAINS[shopSel], has = own.has(t.id);
   const opens = t.unlockTo > Math.min(st.length, Math.max(...save.owned) + 2) ? `${st[t.unlockTo - 1].name}역까지 열려요` : '새로 열리는 역 없음';
@@ -786,11 +796,12 @@ function renderShop() {
   $('selInfo').querySelector('h3').textContent = t.name;
   const bb = $('buyBtn');
   if (has) { bb.textContent = t.id === save.cur ? '지금 운전 중인 기차' : '이 기차로 바꾸기'; bb.disabled = t.id === save.cur; bb.onclick = () => switchTrain(t.id); }
+  else if (!canBuy(t.id, own)) { bb.textContent = `먼저 ${eul(TRAINS[t.id - 1].name)} 사야 해요`; bb.disabled = true; bb.onclick = null; }
   else { bb.textContent = save.money >= t.price ? `${won(t.price)}에 사기` : `${won(t.price - save.money)} 더 모아야 해요`; bb.disabled = save.money < t.price; bb.onclick = () => buy(t.id); }
   showPreview(t);
 }
 function buy(id) {
-  const t = TRAINS[id]; if (save.money < t.price || save.owned.includes(id)) return;
+  const t = TRAINS[id]; if (save.money < t.price || save.owned.includes(id) || !canBuy(id)) return;
   const before = U; save.money -= t.price; save.owned.push(id); recomputeU(); ui.money();
   beep(988, .15, 'square', .08); beep(1318, .3, 'square', .08, .12);
   toast(`${eul(t.name)} 샀어요!`, 'gold');

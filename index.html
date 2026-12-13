@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>달려라 기관사</title>
-<meta name="claude:search" content="달려라 기관사는 직접 기차를 운전하는 3D 기차 시뮬레이션 게임이에요. 역전기와 주간제어기로 출발하고 제동으로 정지 위치에 맞춰 세운 뒤, 문을 열어 승객을 태우고 요금을 모아 기차 50종을 사요. 한국의 실제 역 이름 50곳을 달리고, 텔레포트와 역 상점이 있어요. Train driving simulator, railway game.">
+<meta name="claude:search" content="달려라 기관사는 직접 기차를 운전하는 3D 기차 시뮬레이션 게임이에요. 역전기와 주간제어기로 출발하고 제동으로 정지 위치에 맞춰 세운 뒤, 문을 열어 승객을 태우고 요금을 모아 기차 60종을 사요. 한국의 실제 역 이름 60곳을 달리고, 텔레포트와 역 상점이 있어요. Train driving simulator, railway game.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -119,6 +119,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
 .tr .pr{font-size:13px;color:var(--acc);font-weight:700}
 .tr .own{color:#8fe0b0}
 .tr.cant .pr{color:#c07060}
+.tr .pr.lockd{color:#9aa4b0}
 #setup .box{width:min(560px,100%);background:rgba(19,36,58,.92)}
 .who2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
 .who2 button{height:64px;border-radius:14px;background:#24364a;border:2px solid var(--line);font-size:18px;font-weight:800}
@@ -153,7 +154,8 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
  #btnRide{bottom:calc(250px + var(--sb))}
  #btnShop{bottom:calc(250px + var(--sb))}
  #tc{top:calc(84px + var(--st));max-width:70vw}
- #tl{max-width:54vw}
+ #tl{max-width:calc(100vw - 252px - var(--sr) - var(--sl));padding:7px 9px;overflow:hidden}
+ #money{font-size:18px;white-space:nowrap}
  #msg{top:30%}
  #tr{gap:6px}.tbtn{padding:0 9px;font-size:13px;min-width:44px}
 }
@@ -225,6 +227,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
       <li><b>출발:</b> 기동 → 역전기 전진 → 손잡이를 N 위 P로 올려요. 문이 닫혀 있어야 출발해요.</li>
       <li><b>정차:</b> 손잡이를 B로 내려 속도를 줄이고, 아래 정지 거리를 0m에 맞춰요.</li>
       <li><b>승객:</b> 정차 후 B를 건 채로 문 열기. 승객이 내리면 요금이 자동으로 들어와요.</li>
+      <li><b>기차 사기:</b> 기차는 목록 순서대로 살 수 있어요. 바로 앞 기차를 가지고 있어야 다음 기차를 살 수 있어요.</li>
       <li><b>지도:</b> 오른쪽 위 지도 버튼을 누르면 지금 있는 역과 풀린 역, 잠긴 역이 보여요. 풀린 역을 누르면 텔레포트할 수 있어요.</li>
       <li><b>ATS:</b> 제한속도를 넘으면 자동으로 제동이 걸려요.</li>
       <li><b>반대 방향:</b> 역에 서서 운전실 바꾸기를 눌러요.</li>
