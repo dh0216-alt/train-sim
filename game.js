@@ -328,7 +328,7 @@ function updateCrowds(dt) {
 // ---------------------------------------------------------------- train
 const tr = {
   def: null, model: null, s: 0, v: 0, orient: 1, notch: -7, rev: 0, powered: false, pant: 0, door: 0, doorTarget: 0,
-  trac: 0, brake: 0, ats: false, atsT: 0, groups: [], odo: 0, clack: 0, len: 0, eb: false,
+  trac: 0, brake: 0, ats: false, atsT: 0, groups: [], odo: 0, doneAt: -1, clack: 0, len: 0, eb: false,
 };
 function trainLen() { return tr.model.cars.length * tr.model.carLen + (tr.model.cars.length - 1) * tr.model.gap; }
 function onboard() { return tr.groups.reduce((a, g) => a + g.n, 0); }
@@ -558,6 +558,7 @@ function fade(cb) { const f = $('fade'); f.style.opacity = 1; setTimeout(() => {
 let serving = false;
 function serveStation(i) {
   if (tr.doorTarget !== 1 || stationAtTrain() !== i || serving) return;
+  if (tr.doneAt === i) { toast('이 역 승객은 이미 타고 내렸어요. 다음 역으로 출발해요!'); return; }
   serving = true;
   const nx = nextStop();
   const err = Math.abs((stopS(i, tr.orient) - tr.s));
@@ -565,8 +566,8 @@ function serveStation(i) {
   let total = 0, alight = 0;
   const frac = atEnd ? 1 : 0.35 + Math.random() * 0.3;
   for (const g of tr.groups) {
+    const km = Math.max(0, (tr.odo - g.odo) / 1000); if (km < 0.3) continue; // nobody gets off where they got on
     const n = Math.round(g.n * frac); if (!n) continue;
-    const km = Math.max(0, (tr.odo - g.odo) / 1000);
     total += n * (FARE_BASE + FARE_PER_KM * km) * fareMultOf(tr.def); alight += n; g.n -= n;
   }
   tr.groups = tr.groups.filter(g => g.n > 0);
@@ -580,7 +581,7 @@ function serveStation(i) {
   const room = tr.def.seats - onboard(), board = Math.max(0, Math.min(room, Math.floor(wait[i])));
   wait[i] -= board;
   if (board > 0) tr.groups.push({ n: board, odo: tr.odo });
-  tr.served = i; save.stats.stops++;
+  tr.served = i; tr.doneAt = i; save.stats.stops++;
   if (grade) toast(`${grade} (오차 ${err.toFixed(1)}m)`, 'gold');
   if (alight) toast(`${alight}명 내림 · 요금 ${won(total)}`);
   if (total > 0) addMoney(total);
@@ -641,6 +642,7 @@ function physics(dt) {
   const ds = tr.v * dt * tr.orient;
   tr.s += ds; tr.odo += Math.abs(ds); save.stats.km += Math.abs(ds) / 1000;
   if (tr.served >= 0 && Math.abs(tr.s - st[tr.served].s) > 450) tr.served = -1;
+  if (tr.doneAt >= 0 && Math.abs(tr.s - st[tr.doneAt].s) > 450) tr.doneAt = -1;
   // ends
   const front = tr.s, tail = tailS(), lo = Math.min(front, tail), hi = Math.max(front, tail);
   if (lo < minS() || hi > maxS()) {
